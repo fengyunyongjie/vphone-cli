@@ -1654,6 +1654,9 @@ struct VPhoneCustomFirmwareInstaller {
                     && identifier != FirmwareGuestSystemPatchSet.glesDepthClip
                     && identifier != FirmwareGuestSystemPatchSet.ios18GPUTransport
                     && identifier != FirmwareGuestSystemPatchSet.ios18SafariSoftwareRendering
+                    && identifier != FirmwareGuestSystemPatchSet.ios18WebKitVideoOpacity
+                    && identifier != FirmwareGuestSystemPatchSet.ios18PlayerOpacity
+                    && identifier != FirmwareGuestSystemPatchSet.ios18WebViewSoftwareRendering
                     && identifier != FirmwareGuestSystemPatchSet.ios17Wallpaper
                     && identifier != FirmwareGuestSystemPatchSet.ios17AstronomyBackground
                     && identifier != FirmwareGuestSystemPatchSet.paravirtGPUCompilerCache
@@ -3397,6 +3400,24 @@ struct VPhoneCustomFirmwareInstaller {
                 live.insert(safariRenderingPatch)
             } else {
                 try system.removeItem(safariRenderingMarker)
+            }
+        }
+
+        for (patch, path) in [
+            (FirmwareGuestSystemPatchSet.ios18WebKitVideoOpacity, FirmwareGuestSystemPatchSet.ios18WebKitVideoOpacityMarker),
+            (FirmwareGuestSystemPatchSet.ios18PlayerOpacity, FirmwareGuestSystemPatchSet.ios18PlayerOpacityMarker),
+            (FirmwareGuestSystemPatchSet.ios18WebViewSoftwareRendering, FirmwareGuestSystemPatchSet.ios18WebViewSoftwareRenderingMarker),
+        ] {
+            let marker = String(path.dropFirst())
+            isolate([patch]) {
+                let selected = on(patch)
+                if selected, guestDevice.family == .iPhone {
+                    try system.writeFile(marker, contents: Data("1\n".utf8), mode: 0o644, owner: Self.guestOwner)
+                    live.insert(patch)
+                } else {
+                    try system.removeItem(marker)
+                    if selected { notApplicable.insert(patch) }
+                }
             }
         }
 

@@ -556,7 +556,7 @@ struct FirmwarePatchSetCatalogTests {
                 patchSets: FirmwarePatchSetCatalog.bundled,
                 iOSBase: VPhoneVersion("26.4"),
                 cloudOS: VPhoneVersion("26.4"),
-                allowed: patches,
+                allowed: Set(patches),
             )
         }
 
@@ -574,7 +574,7 @@ struct FirmwarePatchSetCatalogTests {
                     patchSets: FirmwarePatchSetCatalog.bundled,
                     iOSBase: VPhoneVersion(base),
                     cloudOS: VPhoneVersion("26.4"),
-                    allowed: patches,
+                    allowed: Set(patches),
                 )
                 // The plain preset keeps a stock kernel; the feature adds only its own.
                 let kernelSets = [FirmwareKernelBasePatchSet.manifest, FirmwareKernelCustomFirmwarePatchSet.manifest]
@@ -972,6 +972,30 @@ struct FirmwarePatchSetCatalogTests {
                 iOSBase: VPhoneVersion("18.6.2"), cloudOS: VPhoneVersion("26.1"),
             )
             #expect(!plan.isEnabled(patch), "\(preset.identifier)")
+        }
+    }
+
+    @Test
+    func `iOS 18 app video workarounds are scoped to the measured pair`() throws {
+        let patches = [
+            FirmwareGuestSystemPatchSet.ios18WebKitVideoOpacity,
+            FirmwareGuestSystemPatchSet.ios18PlayerOpacity,
+            FirmwareGuestSystemPatchSet.ios18WebViewSoftwareRendering,
+        ]
+        for (base, cloud, expected) in [
+            ("18.6.2", "26.1", true),
+            ("18.7.2", "26.1", false),
+            ("18.6.2", "26.4", false),
+        ] {
+            let plan = try VPhonePatchPlan.resolve(
+                preset: FirmwarePatchSetCatalog.standardPreset,
+                patchSets: FirmwarePatchSetCatalog.bundled,
+                iOSBase: VPhoneVersion(base), cloudOS: VPhoneVersion(cloud),
+                allowed: Set(patches),
+            )
+            for patch in patches {
+                #expect(plan.isEnabled(patch) == expected, "\(patch) on \(base)/\(cloud)")
+            }
         }
     }
 

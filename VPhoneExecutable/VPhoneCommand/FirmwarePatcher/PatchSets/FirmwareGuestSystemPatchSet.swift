@@ -51,6 +51,12 @@ public enum FirmwareGuestSystemPatchSet {
     public static let ios18GPUTransportMarker = "/usr/lib/vphone-ios18-gpu"
     public static let ios18SafariSoftwareRendering = "system-systemhook-cfw-ios18_safari_software_rendering"
     public static let ios18SafariSoftwareRenderingMarker = "/usr/lib/vphone-ios18-safari-software"
+    public static let ios18WebKitVideoOpacity = "system-systemhook-exp-ios18_webkit_video_opacity"
+    public static let ios18WebKitVideoOpacityMarker = "/usr/lib/vphone-ios18-webkit-video-opacity"
+    public static let ios18PlayerOpacity = "system-systemhook-exp-ios18_player_opacity"
+    public static let ios18PlayerOpacityMarker = "/usr/lib/vphone-ios18-player-opacity"
+    public static let ios18WebViewSoftwareRendering = "system-systemhook-exp-ios18_webview_software_rendering"
+    public static let ios18WebViewSoftwareRenderingMarker = "/usr/lib/vphone-ios18-webview-software"
     public static let ios17Wallpaper = "system-wallpaper-cfw-ios17_image_assets"
     public static let ios17WallpaperPath = "/Library/Wallpaper/Collections/iOS_17~iphone.wallpaperCollection/Wallpapers"
     public static let ios17AstronomyBackground = "system-systemhook-cfw-ios17_astronomy_background"
@@ -1011,6 +1017,36 @@ public enum FirmwareGuestSystemPatchSet {
                 title: "iOS 18 Safari software rendering",
                 summary: "Uses software backing stores and disables local and GPU-process 2D Canvas acceleration in MobileSafari on iOS 18.6 with cloudOS 26.1.",
                 target: .guestFile(path: ios18SafariSoftwareRenderingMarker),
+                applicability: VPhonePatchApplicability(
+                    iOSBase: .release(major: 18, minor: 6),
+                    cloudOS: .release(major: 26, minor: 1),
+                ),
+            ),
+            VPhonePatchDeclaration(
+                identifier: ios18WebKitVideoOpacity,
+                title: "iOS 18 WebKit inline video",
+                summary: "Sets the default opacity of HTML video to 99% in Safari and WKWebView to work around black inline playback on iOS 18.6 with cloudOS 26.1.",
+                target: .guestFile(path: ios18WebKitVideoOpacityMarker),
+                applicability: VPhonePatchApplicability(
+                    iOSBase: .release(major: 18, minor: 6),
+                    cloudOS: .release(major: 26, minor: 1),
+                ),
+            ),
+            VPhonePatchDeclaration(
+                identifier: ios18PlayerOpacity,
+                title: "iOS 18 native video opacity",
+                summary: "Uses 99% opacity for fully opaque AVPlayerLayer video to avoid black frames on iOS 18.6 with cloudOS 26.1.",
+                target: .guestFile(path: ios18PlayerOpacityMarker),
+                applicability: VPhonePatchApplicability(
+                    iOSBase: .release(major: 18, minor: 6),
+                    cloudOS: .release(major: 26, minor: 1),
+                ),
+            ),
+            VPhonePatchDeclaration(
+                identifier: ios18WebViewSoftwareRendering,
+                title: "iOS 18 embedded WebView drawing",
+                summary: "Uses software backing stores and 2D Canvas drawing in apps embedding WKWebView outside MobileSafari on iOS 18.6 with cloudOS 26.1.",
+                target: .guestFile(path: ios18WebViewSoftwareRenderingMarker),
                 applicability: VPhonePatchApplicability(
                     iOSBase: .release(major: 18, minor: 6),
                     cloudOS: .release(major: 26, minor: 1),

@@ -8909,3 +8909,24 @@ Checked on an M4 with iPhone17,3, iOS 26.6.2 (23G90) on cloudOS 26.4
 restaged its firmware (`system-volume-root-hash=root_hash.img4`), logged
 `authenticate_root_hash:699: disk1s1 successfully validated on-disk root hash`
 and had vphoned answering after 17 s.
+
+## iOS 18 video presentation on cloudOS 26.1
+
+A local iOS 18.6.2 probe on iPhone17,3 showed an `AVPlayerLayer` rendering black at
+opacity 1.0 while the same frames rendered at opacity 0.99. A default `WKWebView`
+also lost its page background and canvas. The three guest markers below are
+scoped to iOS 18.6 and cloudOS 26.1.
+
+- `system-systemhook-exp-ios18_webkit_video_opacity` installs a WebKit user
+  stylesheet that sets inline HTML video opacity to 0.99.
+- `system-systemhook-exp-ios18_player_opacity` makes fully opaque
+  `AVPlayerLayer` presentation use 0.99 opacity while preserving zero and
+  fractional opacity values.
+- `system-systemhook-exp-ios18_webview_software_rendering` applies the existing
+  software WebKit drawing path to embedded `WKWebView` instances outside
+  MobileSafari.
+
+The probe showed different native video frames at 0.8 s and 3.0 s, with the
+WebView background and canvas visible. QRCodeMaster 1.3.0 displayed its
+interstitial and end card. The returned ad was a static creative, so a moving
+video creative remains a follow-up validation case.

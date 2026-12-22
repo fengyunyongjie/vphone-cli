@@ -23,7 +23,8 @@ extern void vpInstallSurfaceAdapter(void);
 extern void vpInstallIOS18GPUTransport(void);
 extern void vpInstallParavirtEncoderEndEncoding(void);
 extern void vpInstallIOS17AstronomyBackground(const char *marker);
-extern void vpUseIOS18SafariSoftwareRendering(void);
+extern void vpConfigureIOS18WebKit(bool softwareRendering, bool videoOpacity);
+extern void vpConfigureIOS18PlayerLayer(void);
 extern bool vpUsesIOS17GPUTransport(void);
 
 static int vpIsBootstrapPath(const char *path, const char *root) {
@@ -313,9 +314,16 @@ __attribute__((constructor)) static void vpLogProcess(void) {
 
     if (vpInXPCProxy || getpid() == 1 || vpInjectionDisabled(*_NSGetEnviron()))
         return;
-    if (vpPathHasSuffix(path, "/MobileSafari.app/MobileSafari") &&
-        access("/usr/lib/vphone-ios18-safari-software", F_OK) == 0)
-        vpUseIOS18SafariSoftwareRendering();
+    if (vpIsAppPath(path)) {
+        bool safari = vpPathHasSuffix(path, "/MobileSafari.app/MobileSafari");
+        bool softwareRendering = access(safari ? "/usr/lib/vphone-ios18-safari-software"
+                                               : "/usr/lib/vphone-ios18-webview-software", F_OK) == 0;
+        bool videoOpacity = access("/usr/lib/vphone-ios18-webkit-video-opacity", F_OK) == 0;
+        if (softwareRendering || videoOpacity)
+            vpConfigureIOS18WebKit(softwareRendering, videoOpacity);
+        if (access("/usr/lib/vphone-ios18-player-opacity", F_OK) == 0)
+            vpConfigureIOS18PlayerLayer();
+    }
     const char *name = strrchr(path, '/');
     name = name ? name + 1 : path;
     if (strcmp(name, "vphoned") == 0 || strcmp(name, "logd") == 0 ||

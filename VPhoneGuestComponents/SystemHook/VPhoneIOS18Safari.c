@@ -5,50 +5,90 @@
 
 static void (*vpInitializeWebView)(id, SEL, id);
 static void (*vpSetCanvasUsesAcceleratedDrawing)(id, bool);
-static void *vpCanvasMessageSend;
+static void *vpWebKitSend;
 static SEL vpCanvasPreferencesSelector;
+static SEL (*vpWebKitSelector)(const char *);
+static Class vpStyleSheetClass;
+static Class vpStrings;
 
-static void vpInitializeWebViewWithSoftwareCanvas(id view, SEL command, id configuration) {
-    id preferences = ((id (*)(id, SEL))vpCanvasMessageSend)(configuration, vpCanvasPreferencesSelector);
-    // Cocoa's opaque WKPreferencesRef is the Objective-C wrapper.
-    if (preferences) vpSetCanvasUsesAcceleratedDrawing(preferences, false);
+// WebKit creates views on the main thread. Several views can share one
+// controller, so reuse the immutable sheet and check membership on each load.
+static void vpApplyInlineVideoStyle(id configuration) {
+    static id sheet;
+    id (*get)(id, SEL) = vpWebKitSend;
+    id (*string)(id, SEL, const char *) = vpWebKitSend;
+    id (*init)(id, SEL, id, BOOL) = vpWebKitSend;
+    BOOL (*contains)(id, SEL, id) = vpWebKitSend;
+    void (*add)(id, SEL, id) = vpWebKitSend;
+    SEL (*sel)(const char *) = vpWebKitSelector;
+    id controller = get(configuration, sel("userContentController"));
+    if (!controller) return;
+    if (!sheet) {
+        // A normal user rule lets the page hide or fade its own videos.
+        id css = string((id)vpStrings, sel("stringWithUTF8String:"), "video { opacity: 0.99; }");
+        sheet = init(get((id)vpStyleSheetClass, sel("alloc")), sel("initWithSource:forMainFrameOnly:"), css, NO);
+    }
+    if (sheet && !contains(get(controller, sel("_userStyleSheets")), sel("containsObject:"), sheet))
+        add(controller, sel("_addUserStyleSheet:"), sheet);
+}
+
+static void vpInitializeWebViewWithRenderingOptions(id view, SEL command, id configuration) {
+    if (vpSetCanvasUsesAcceleratedDrawing) {
+        id preferences = ((id (*)(id, SEL))vpWebKitSend)(configuration, vpCanvasPreferencesSelector);
+        if (preferences) vpSetCanvasUsesAcceleratedDrawing(preferences, false);
+    }
+    if (vpStyleSheetClass) vpApplyInlineVideoStyle(configuration);
     vpInitializeWebView(view, command, configuration);
 }
 
-static void vpInstallSoftwareCanvas(Class (*getClass)(const char *),
-                                    SEL (*selector)(const char *), void *send) {
+static void vpInstallRenderingOptions(Class (*getClass)(const char *), SEL (*selector)(const char *),
+                                      void *send, bool softwareRendering, bool videoOpacity) {
     Method (*getMethod)(Class, SEL) = dlsym(RTLD_DEFAULT, "class_getInstanceMethod");
     IMP (*implementation)(Method) = dlsym(RTLD_DEFAULT, "method_getImplementation");
     IMP (*replace)(Method, IMP) = dlsym(RTLD_DEFAULT, "method_setImplementation");
-    vpSetCanvasUsesAcceleratedDrawing = dlsym(RTLD_DEFAULT, "WKPreferencesSetCanvasUsesAcceleratedDrawing");
-    if (!getMethod || !implementation || !replace || !vpSetCanvasUsesAcceleratedDrawing) return;
+    if (!getMethod || !implementation || !replace || vpInitializeWebView) return;
 
     Class webView = getClass("WKWebView");
     Class configuration = getClass("WKWebViewConfiguration");
     SEL initialize = selector("_initializeWithConfiguration:");
-    vpCanvasPreferencesSelector = selector("preferences");
-    if (!webView || !configuration || !getMethod(configuration, vpCanvasPreferencesSelector))
-        return;
+    if (!webView || !configuration) return;
 
     Method method = getMethod(webView, initialize);
     if (!method) return;
 
-    // Turning off GPU-process canvas rendering leaves the WebContent process
-    // free to allocate an accelerated buffer for larger 2D canvases. Select
-    // software before WebKit copies the configuration into its new page.
-    vpCanvasMessageSend = send;
+    // WebContent can still allocate accelerated buffers for larger canvases
+    // when GPU-process canvas rendering is disabled.
+    vpCanvasPreferencesSelector = selector("preferences");
+    if (softwareRendering && getMethod(configuration, vpCanvasPreferencesSelector))
+        vpSetCanvasUsesAcceleratedDrawing = dlsym(RTLD_DEFAULT, "WKPreferencesSetCanvasUsesAcceleratedDrawing");
+    if (videoOpacity) {
+        Class sheet = getClass("_WKUserStyleSheet");
+        Class controller = getClass("WKUserContentController");
+        vpStrings = getClass("NSString");
+        if (sheet && controller && vpStrings &&
+            getMethod(configuration, selector("userContentController")) &&
+            getMethod(sheet, selector("initWithSource:forMainFrameOnly:")) &&
+            getMethod(controller, selector("_userStyleSheets")) &&
+            getMethod(controller, selector("_addUserStyleSheet:")))
+            vpStyleSheetClass = sheet;
+    }
+    if (!vpSetCanvasUsesAcceleratedDrawing && !vpStyleSheetClass) return;
+    vpWebKitSend = send;
+    vpWebKitSelector = selector;
     vpInitializeWebView = (void (*)(id, SEL, id))implementation(method);
-    replace(method, (IMP)vpInitializeWebViewWithSoftwareCanvas);
+    replace(method, (IMP)vpInitializeWebViewWithRenderingOptions);
 }
 
 // SystemHook is loaded into daemons too. Use Safari's already loaded
 // Objective-C runtime and Foundation classes without linking Foundation
 // into every guest process.
-void vpUseIOS18SafariSoftwareRendering(void) {
+void vpConfigureIOS18WebKit(bool softwareRendering, bool videoOpacity) {
     Class (*getClass)(const char *) = dlsym(RTLD_DEFAULT, "objc_getClass");
     SEL (*selector)(const char *) = dlsym(RTLD_DEFAULT, "sel_registerName");
     void *send = dlsym(RTLD_DEFAULT, "objc_msgSend");
     if (!getClass || !selector || !send) return;
+    vpInstallRenderingOptions(getClass, selector, send, softwareRendering, videoOpacity);
+    if (!softwareRendering) return;
 
     Class strings = getClass("NSString");
     Class numbers = getClass("NSNumber");
@@ -79,5 +119,4 @@ void vpUseIOS18SafariSoftwareRendering(void) {
         string((id)strings, utf8, "WebKitExperimentalUseGPUProcessForCanvasRenderingEnabled"));
     set(defaults, selector("setVolatileDomain:forName:"), arguments, name);
     ((void (*)(id, SEL))send)(arguments, selector("release"));
-    vpInstallSoftwareCanvas(getClass, selector, send);
 }

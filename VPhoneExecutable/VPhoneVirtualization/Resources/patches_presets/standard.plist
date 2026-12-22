@@ -131,6 +131,9 @@
 			<string>system-keybag-exp-ios16_ephemeral</string>
 			<string>system-springboard-exp-ios16_desktop</string>
 			<string>system-systemhook-exp-ios16_surface</string>
+			<string>system-systemhook-exp-ios18_webkit_video_opacity</string>
+			<string>system-systemhook-exp-ios18_player_opacity</string>
+			<string>system-systemhook-exp-ios18_webview_software_rendering</string>
 			<string>system-systemhook-exp-ios16_framebuffer</string>
 			<string>preboot-exp-ios16_ephemeral_storage</string>
 			<string>system-vphoned-exp-ios16_touchscreen</string>
